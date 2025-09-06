@@ -10,6 +10,7 @@ import HourlyForecast from "@/components/skyview/HourlyForecast";
 import DailyForecast from "@/components/skyview/DailyForecast";
 import WeatherDetails from "@/components/skyview/WeatherDetails";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getCityFromCoords } from "@/ai/flows/location-flow";
 
 export default function Home() {
   const [location, setLocation] = useState<Location>({
@@ -69,14 +70,26 @@ export default function Home() {
     if (navigator.geolocation) {
       setIsLoading(true);
       navigator.geolocation.getCurrentPosition(
-        (position) => {
-          // In a real app, you'd reverse geocode lat/lon. Here we'll use a mock.
-          fetchWeather({
-            city: "Current Location",
-            country: "",
-            lat: position.coords.latitude,
-            lon: position.coords.longitude,
-          });
+        async (position) => {
+          try {
+            const { city, country } = await getCityFromCoords({
+              lat: position.coords.latitude,
+              lon: position.coords.longitude,
+            });
+            fetchWeather({
+              city,
+              country,
+              lat: position.coords.latitude,
+              lon: position.coords.longitude,
+            });
+          } catch (error) {
+             setIsLoading(false);
+             toast({
+                variant: "destructive",
+                title: "Could not determine location",
+                description: "Please try searching for your city manually.",
+             });
+          }
         },
         (error) => {
           setIsLoading(false);
@@ -168,6 +181,9 @@ export default function Home() {
                   visibility={weatherData.current.visibility}
                 />
               </div>
+            </div>
+             <div className="lg:col-span-3 text-center text-sm text-muted-foreground mt-4">
+              <p>Weather data is simulated. For a real application, integrate a live weather API in <code>src/lib/weather-data.ts</code>.</p>
             </div>
           </>
         ) : (
