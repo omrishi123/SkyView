@@ -13,10 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getCityFromCoords } from "@/ai/flows/location-flow";
 
 export default function Home() {
-  const [location, setLocation] = useState<Location>({
-    city: "New York",
-    country: "US",
-  });
+  const [location, setLocation] = useState<Location | null>(null);
   const [weatherData, setWeatherData] = useState<WeatherData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [savedLocations, setSavedLocations] = useState<Location[]>([]);
@@ -27,10 +24,15 @@ export default function Home() {
       const storedLocations = localStorage.getItem("savedLocations");
       if (storedLocations) {
         setSavedLocations(JSON.parse(storedLocations));
+      } else {
+        // If no saved locations, geolocate immediately
+        handleGeolocation();
       }
     } catch (error) {
       console.error("Failed to parse saved locations from localStorage", error);
+       handleGeolocation(); // Fallback to geolocation on error
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchWeather = useCallback(async (loc: Location) => {
@@ -40,23 +42,22 @@ export default function Home() {
       setWeatherData(data);
       setLocation(data.location);
     } catch (error) {
+      console.error("Fetch weather error:", error);
       toast({
         variant: "destructive",
         title: "Error",
         description:
           error instanceof Error ? error.message : "An unknown error occurred.",
       });
+      setWeatherData(null); // Clear weather data on error
     } finally {
       setIsLoading(false);
     }
   }, [toast]);
 
   useEffect(() => {
-    if (savedLocations.length > 0) {
+    if (savedLocations.length > 0 && !location) {
         fetchWeather(savedLocations[0]);
-    } else {
-        // Default to geolocation if no saved locations
-        handleGeolocation();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedLocations]); // Run only when savedLocations are loaded
@@ -65,22 +66,33 @@ export default function Home() {
     if (searchQuery.trim()) {
       const parts = searchQuery.split(",").map((s) => s.trim());
       const city = parts[0];
-      const country = parts.length > 1 ? parts[1] : undefined;
+      const country = parts.length > 1 ? parts[1] : "";
       fetchWeather({ city, country: country || "" });
     }
   };
 
-  const handleGeolocation = () => {
+  const handleGeolocation = useCallback(() => {
     if (navigator.geolocation) {
       setIsLoading(true);
       navigator.geolocation.getCurrentPosition(
-        (position) => {
-          fetchWeather({
-            lat: position.coords.latitude,
-            lon: position.coords.longitude,
-            city: "Current Location",
-            country: "",
-          });
+        async (position) => {
+          try {
+            const { latitude, longitude } = position.coords;
+            // Use AI to get city from coordinates
+            const locationInfo = await getCityFromCoords({ lat: latitude, lon: longitude });
+            fetchWeather({
+              lat: latitude,
+              lon: longitude,
+              ...locationInfo
+            });
+          } catch (error) {
+             toast({
+              variant: "destructive",
+              title: "Location Error",
+              description: "Could not determine city from your location.",
+            });
+            setIsLoading(false);
+          }
         },
         (error) => {
           setIsLoading(false);
@@ -93,15 +105,16 @@ export default function Home() {
         { enableHighAccuracy: true }
       );
     } else {
-      toast({
+       toast({
         variant: "destructive",
         title: "Unsupported",
         description: "Geolocation is not supported by your browser.",
       });
     }
-  };
+  }, [fetchWeather, toast]);
 
-  const isLocationSaved = (loc: Location) => {
+  const isLocationSaved = (loc: Location | null) => {
+    if (!loc) return false;
     return savedLocations.some(
       (saved) => saved.city.toLowerCase() === loc.city.toLowerCase() && saved.country.toLowerCase() === loc.country.toLowerCase()
     );
@@ -117,8 +130,12 @@ export default function Home() {
     } else {
       // Use the location from the weather data to ensure it's consistent
       const locationToSave = weatherData?.location || loc;
-      updatedLocations = [...savedLocations, locationToSave];
-       toast({ title: "Location saved", description: `${locationToSave.city} has been added to your saved locations.`})
+      if (!isLocationSaved(locationToSave)) {
+         updatedLocations = [...savedLocations, locationToSave];
+         toast({ title: "Location saved", description: `${locationToSave.city} has been added to your saved locations.`})
+      } else {
+        updatedLocations = savedLocations;
+      }
     }
     setSavedLocations(updatedLocations);
     try {
@@ -151,31 +168,36 @@ export default function Home() {
             </div>
           </div>
         ) : weatherData ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="md:col-span-2">
-              <CurrentWeather
-                data={weatherData.current}
-                location={weatherData.location}
-                isSaved={isLocationSaved(weatherData.location)}
-                onToggleSave={toggleSaveLocation}
-              />
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="md:col-span-2">
+                <CurrentWeather
+                  data={weatherData.current}
+                  location={weatherData.location}
+                  isSaved={isLocationSaved(weatherData.location)}
+                  onToggleSave={toggleSaveLocation}
+                />
+              </div>
+              <div className="md:col-span-2">
+                <HourlyForecast data={weatherData.hourly} />
+              </div>
+              <DailyForecast data={weatherData.daily} />
+              <div className="grid grid-cols-2 gap-6">
+                <WeatherDetails
+                  humidity={weatherData.current.humidity}
+                  windSpeed={weatherData.current.windSpeed}
+                  pressure={weatherData.current.pressure}
+                  visibility={weatherData.current.visibility}
+                />
+              </div>
             </div>
-            <div className="md:col-span-2">
-              <HourlyForecast data={weatherData.hourly} />
-            </div>
-            <DailyForecast data={weatherData.daily} />
-            <div className="grid grid-cols-2 gap-6">
-              <WeatherDetails
-                humidity={weatherData.current.humidity}
-                windSpeed={weatherData.current.windSpeed}
-                pressure={weatherData.current.pressure}
-                visibility={weatherData.current.visibility}
-              />
-            </div>
-          </div>
+            <footer className="text-center text-xs text-muted-foreground mt-4">
+              Weather data is simulated. For a real application, connect to a live weather data provider.
+            </footer>
+          </>
         ) : (
            <div className="text-center py-10">
-              <p>Could not fetch weather data. Please search for a location to begin.</p>
+              <p>Could not fetch weather data. Please search for a location or use the geolocation button to begin.</p>
            </div>
         )}
       </div>
