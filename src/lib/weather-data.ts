@@ -1,6 +1,6 @@
 import type { Location, WeatherData, WeatherCondition, HourlyForecastItem, DailyForecastItem } from '@/types/weather';
 
-const API_KEY = process.env.OPENWEATHERMAP_API_KEY;
+const API_KEY = process.env.NEXT_PUBLIC_OPENWEATHERMAP_API_KEY;
 const BASE_URL = 'https://api.openweathermap.org/data/2.5';
 
 // Mapping from OpenWeatherMap condition codes to our WeatherCondition type
@@ -27,7 +27,7 @@ const mapWeatherCondition = (id: number): WeatherCondition => {
 // Main function to get all weather data
 export const getWeatherData = async (location: Location): Promise<WeatherData> => {
     if (!API_KEY) {
-        throw new Error("OpenWeatherMap API key is missing. Please add it to your environment variables.");
+        throw new Error("OpenWeatherMap API key is missing. Please add it to your environment variables with the NEXT_PUBLIC_ prefix.");
     }
     
     // 1. Get coordinates for the location
