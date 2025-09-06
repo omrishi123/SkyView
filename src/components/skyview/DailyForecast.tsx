@@ -1,0 +1,48 @@
+"use client";
+
+import type { DailyForecastItem } from "@/types/weather";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Umbrella } from "lucide-react";
+import WeatherIcon from "./WeatherIcon";
+
+interface DailyForecastProps {
+  data: DailyForecastItem[];
+}
+
+const DailyForecast = ({ data }: DailyForecastProps) => {
+  const formatDay = (timestamp: number, index: number) => {
+    if (index === 0) return "Today";
+    return new Date(timestamp).toLocaleDateString([], { weekday: "short" });
+  };
+
+  return (
+    <Card className="h-full bg-card/60 backdrop-blur-sm border-border/20 shadow-lg">
+      <CardHeader>
+        <CardTitle className="font-headline text-xl">7-Day Forecast</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ul className="space-y-2">
+          {data.map((item, index) => (
+            <li
+              key={item.date}
+              className="flex items-center justify-between gap-4 p-2 rounded-lg hover:bg-muted/50 transition-colors"
+            >
+              <p className="font-bold w-12">{formatDay(item.date, index)}</p>
+              <div className="flex items-center gap-2 text-sm text-accent">
+                <Umbrella className="w-4 h-4" />
+                <span>{item.rainProbability}%</span>
+              </div>
+              <WeatherIcon condition={item.condition} className="w-8 h-8" />
+              <div className="w-20 text-right">
+                <span className="font-medium">{Math.round(item.tempMax)}°</span>
+                <span className="text-muted-foreground"> / {Math.round(item.tempMin)}°</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+};
+
+export default DailyForecast;
