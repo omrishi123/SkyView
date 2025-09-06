@@ -74,33 +74,20 @@ export default function Home() {
     if (navigator.geolocation) {
       setIsLoading(true);
       navigator.geolocation.getCurrentPosition(
-        async (position) => {
-          try {
-            const { city, country } = await getCityFromCoords({
-              lat: position.coords.latitude,
-              lon: position.coords.longitude,
-            });
-            fetchWeather({
-              city,
-              country,
-              lat: position.coords.latitude,
-              lon: position.coords.longitude,
-            });
-          } catch (error) {
-             setIsLoading(false);
-             toast({
-                variant: "destructive",
-                title: "Could not determine location",
-                description: "Please try searching for your city manually.",
-             });
-          }
+        (position) => {
+          fetchWeather({
+            lat: position.coords.latitude,
+            lon: position.coords.longitude,
+            city: "Current Location",
+            country: "",
+          });
         },
         (error) => {
           setIsLoading(false);
           toast({
             variant: "destructive",
             title: "Geolocation Error",
-            description: error.message,
+            description: "Could not get your location. Please allow location access or search for a city manually.",
           });
         },
         { enableHighAccuracy: true }
