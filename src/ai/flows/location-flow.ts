@@ -32,24 +32,27 @@ export async function getCityFromCoords(
   return getCityFromCoordsFlow(input);
 }
 
-const prompt = ai.definePrompt({
-  name: 'getCityFromCoordsPrompt',
-  input: { schema: GetCityFromCoordsInputSchema },
-  output: { schema: GetCityFromCoordsOutputSchema },
-  prompt: `Given the following latitude and longitude, identify the city and country.
-Latitude: {{{lat}}}
-Longitude: {{{lon}}}
-Provide the city name and the 2-letter country code.`,
-});
-
 const getCityFromCoordsFlow = ai.defineFlow(
   {
     name: 'getCityFromCoordsFlow',
     inputSchema: GetCityFromCoordsInputSchema,
     outputSchema: GetCityFromCoordsOutputSchema,
   },
-  async (input) => {
-    const { output } = await prompt(input);
-    return output!;
+  async ({ lat, lon }) => {
+    const llmResponse = await ai.generate({
+      prompt: `Given the following latitude and longitude, identify the city and country.
+Latitude: ${lat}
+Longitude: ${lon}
+Respond with a JSON object containing "city" and "country" (2-letter code).`,
+    });
+
+    try {
+      const structuredResponse = JSON.parse(llmResponse.text);
+      const parsed = GetCityFromCoordsOutputSchema.parse(structuredResponse);
+      return parsed;
+    } catch (e) {
+      console.error('Error parsing LLM response for location', e);
+      throw new Error('Could not determine location from coordinates.');
+    }
   }
 );

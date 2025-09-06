@@ -82,7 +82,12 @@ const generateWeatherData = (location: Location): WeatherData => {
 export const getWeatherData = (location: Location): Promise<WeatherData> => {
   return new Promise((resolve, reject) => {
     setTimeout(() => {
-      if (location.city.toLowerCase() === 'error') {
+      // Simulate a city not being found.
+      // In a real app, this would be a 404 from a geocoding API.
+      const hash = simpleHash(location.city.toLowerCase());
+      if (hash % 10 === 0) { // ~10% chance of "not found"
+        reject(new Error(`Location not found: "${location.city}"`));
+      } else if (location.city.toLowerCase() === 'error') {
         reject(new Error("Could not find the specified location."));
       } else {
         const data = generateWeatherData(location);
