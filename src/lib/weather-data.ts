@@ -32,15 +32,16 @@ export const getWeatherData = async (location: Location): Promise<WeatherData> =
     
     let lat: number, lon: number;
     let city: string, country: string;
-    let initialWeatherResponse;
+    let initialCurrentWeatherData;
 
     if (location.lat && location.lon) {
         // This is a geolocation request. Fetch weather and get city name from coordinates.
         const weatherUrl = `${BASE_URL}/weather?lat=${location.lat}&lon=${location.lon}&appid=${API_KEY}&units=metric`;
-        initialWeatherResponse = await fetch(weatherUrl);
-        if (!initialWeatherResponse.ok) throw new Error('Failed to fetch weather for current location.');
-        const weatherData = await initialWeatherResponse.json();
+        const weatherResponse = await fetch(weatherUrl);
+        if (!weatherResponse.ok) throw new Error('Failed to fetch weather for current location.');
+        const weatherData = await weatherResponse.json();
         
+        initialCurrentWeatherData = weatherData; // Store the already-parsed data
         lat = weatherData.coord.lat;
         lon = weatherData.coord.lon;
         city = weatherData.name;
@@ -60,8 +61,8 @@ export const getWeatherData = async (location: Location): Promise<WeatherData> =
     }
 
     // Fetch Current Weather (if not already fetched) and Forecast data in parallel
-    const [currentWeatherResponse, forecastResponse] = await Promise.all([
-        initialWeatherResponse ? initialWeatherResponse.json() : fetch(`${BASE_URL}/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`).then(res => res.json()),
+    const [currentData, forecastResponse] = await Promise.all([
+        initialCurrentWeatherData ? Promise.resolve(initialCurrentWeatherData) : fetch(`${BASE_URL}/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`).then(res => res.json()),
         fetch(`${BASE_URL}/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`)
     ]);
 
@@ -70,7 +71,6 @@ export const getWeatherData = async (location: Location): Promise<WeatherData> =
         throw new Error(`Failed to fetch forecast: ${errorData.message}`);
     }
 
-    const currentData = await currentWeatherResponse;
     const forecastData = await forecastResponse.json();
 
     // Process and map the data
