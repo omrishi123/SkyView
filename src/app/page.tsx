@@ -19,22 +19,6 @@ export default function Home() {
   const [savedLocations, setSavedLocations] = useState<Location[]>([]);
   const { toast } = useToast();
 
-  useEffect(() => {
-    try {
-      const storedLocations = localStorage.getItem("savedLocations");
-      if (storedLocations) {
-        setSavedLocations(JSON.parse(storedLocations));
-      } else {
-        // If no saved locations, geolocate immediately
-        handleGeolocation();
-      }
-    } catch (error) {
-      console.error("Failed to parse saved locations from localStorage", error);
-       handleGeolocation(); // Fallback to geolocation on error
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const fetchWeather = useCallback(async (loc: Location) => {
     setIsLoading(true);
     try {
@@ -55,30 +39,13 @@ export default function Home() {
     }
   }, [toast]);
 
-  useEffect(() => {
-    if (savedLocations.length > 0 && !location) {
-        fetchWeather(savedLocations[0]);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savedLocations]); // Run only when savedLocations are loaded
-
-  const handleLocationSearch = (searchQuery: string) => {
-    if (searchQuery.trim()) {
-      const parts = searchQuery.split(",").map((s) => s.trim());
-      const city = parts[0];
-      const country = parts.length > 1 ? parts[1] : "";
-      fetchWeather({ city, country: country || "" });
-    }
-  };
-
-  const handleGeolocation = useCallback(() => {
+  const handleGeolocation = useCallback((fallback: boolean = false) => {
     if (navigator.geolocation) {
       setIsLoading(true);
       navigator.geolocation.getCurrentPosition(
         async (position) => {
           try {
             const { latitude, longitude } = position.coords;
-            // Use AI to get city from coordinates
             const locationInfo = await getCityFromCoords({ lat: latitude, lon: longitude });
             fetchWeather({
               lat: latitude,
@@ -92,6 +59,7 @@ export default function Home() {
               description: "Could not determine city from your location.",
             });
             setIsLoading(false);
+            if(fallback) fetchWeather({ city: "New York", country: "US" });
           }
         },
         (error) => {
@@ -101,6 +69,7 @@ export default function Home() {
             title: "Geolocation Error",
             description: "Could not get your location. Please allow location access or search for a city manually.",
           });
+          if(fallback) fetchWeather({ city: "New York", country: "US" });
         },
         { enableHighAccuracy: true }
       );
@@ -110,8 +79,39 @@ export default function Home() {
         title: "Unsupported",
         description: "Geolocation is not supported by your browser.",
       });
+      if(fallback) fetchWeather({ city: "New York", country: "US" });
     }
   }, [fetchWeather, toast]);
+
+  useEffect(() => {
+    let locations: Location[] = [];
+    try {
+      const storedLocations = localStorage.getItem("savedLocations");
+      if (storedLocations) {
+        locations = JSON.parse(storedLocations);
+        setSavedLocations(locations);
+      }
+    } catch (error) {
+      console.error("Failed to parse saved locations from localStorage", error);
+    }
+
+    if (locations.length > 0) {
+      fetchWeather(locations[0]);
+    } else {
+      handleGeolocation(true); // Pass true to enable fallback
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+
+  const handleLocationSearch = (searchQuery: string) => {
+    if (searchQuery.trim()) {
+      const parts = searchQuery.split(",").map((s) => s.trim());
+      const city = parts[0];
+      const country = parts.length > 1 ? parts[1] : "";
+      fetchWeather({ city, country: country || "" });
+    }
+  };
 
   const isLocationSaved = (loc: Location | null) => {
     if (!loc) return false;
@@ -150,7 +150,7 @@ export default function Home() {
       <div className="max-w-4xl mx-auto flex flex-col gap-6">
         <Header
           onSearch={handleLocationSearch}
-          onGeolocate={handleGeolocation}
+          onGeolocate={() => handleGeolocation(false)}
           savedLocations={savedLocations}
           onSelectSaved={fetchWeather}
         />
@@ -192,7 +192,7 @@ export default function Home() {
               </div>
             </div>
             <footer className="text-center text-xs text-muted-foreground mt-4">
-              Weather data is simulated. For a real application, connect to a live weather data provider.
+              Weather data provided by OpenWeatherMap.
             </footer>
           </>
         ) : (
