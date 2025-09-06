@@ -19,8 +19,8 @@ export type GetCityFromCoordsInput = z.infer<
 >;
 
 const GetCityFromCoordsOutputSchema = z.object({
-  city: z.string().describe('The city name.'),
-  country: z.string().describe('The 2-letter country code.'),
+  city: z.string().describe('The city name. Use the most common, English name.'),
+  country: z.string().describe('The 2-letter ISO 3166-1 alpha-2 country code.'),
 });
 export type GetCityFromCoordsOutput = z.infer<
   typeof GetCityFromCoordsOutputSchema
@@ -40,19 +40,20 @@ const getCityFromCoordsFlow = ai.defineFlow(
   },
   async ({ lat, lon }) => {
     const llmResponse = await ai.generate({
-      prompt: `Given the following latitude and longitude, identify the city and country.
-Latitude: ${lat}
-Longitude: ${lon}
-Respond with a JSON object containing "city" and "country" (2-letter code).`,
+      prompt: `Given the latitude ${lat} and longitude ${lon}, identify the city and its 2-letter country code.`,
+      config: {
+        output: {
+            schema: GetCityFromCoordsOutputSchema
+        }
+      }
     });
 
-    try {
-      const structuredResponse = JSON.parse(llmResponse.text);
-      const parsed = GetCityFromCoordsOutputSchema.parse(structuredResponse);
-      return parsed;
-    } catch (e) {
-      console.error('Error parsing LLM response for location', e);
-      throw new Error('Could not determine location from coordinates.');
+    const structuredResponse = llmResponse.output;
+
+    if (!structuredResponse) {
+        console.error('Error parsing LLM response for location');
+        throw new Error('Could not determine location from coordinates.');
     }
+    return structuredResponse;
   }
 );

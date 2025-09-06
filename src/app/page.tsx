@@ -38,7 +38,7 @@ export default function Home() {
     try {
       const data = await getWeatherData(loc);
       setWeatherData(data);
-      setLocation(loc);
+      setLocation(data.location);
     } catch (error) {
       toast({
         variant: "destructive",
@@ -46,23 +46,27 @@ export default function Home() {
         description:
           error instanceof Error ? error.message : "An unknown error occurred.",
       });
-      // Don't clear old data on error, so the user can still see it
     } finally {
       setIsLoading(false);
     }
   }, [toast]);
 
   useEffect(() => {
-    // Load default or first saved location on initial load
-    const initialLocation = savedLocations.length > 0 ? savedLocations[0] : location;
-    fetchWeather(initialLocation);
-  }, [fetchWeather, savedLocations]); // Depends on savedLocations to run after they are loaded
+    if (savedLocations.length > 0) {
+        fetchWeather(savedLocations[0]);
+    } else {
+        // Default to geolocation if no saved locations
+        handleGeolocation();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedLocations]); // Run only when savedLocations are loaded
 
   const handleLocationSearch = (searchQuery: string) => {
     if (searchQuery.trim()) {
-      // In a real app, you'd geocode this. Here we'll simulate it.
-      const [city, country] = searchQuery.split(",").map((s) => s.trim());
-      fetchWeather({ city, country: country || "US" });
+      const parts = searchQuery.split(",").map((s) => s.trim());
+      const city = parts[0];
+      const country = parts.length > 1 ? parts[1] : undefined;
+      fetchWeather({ city, country: country || "" });
     }
   };
 
@@ -98,7 +102,8 @@ export default function Home() {
             title: "Geolocation Error",
             description: error.message,
           });
-        }
+        },
+        { enableHighAccuracy: true }
       );
     } else {
       toast({
@@ -111,7 +116,7 @@ export default function Home() {
 
   const isLocationSaved = (loc: Location) => {
     return savedLocations.some(
-      (saved) => saved.city.toLowerCase() === loc.city.toLowerCase()
+      (saved) => saved.city.toLowerCase() === loc.city.toLowerCase() && saved.country.toLowerCase() === loc.country.toLowerCase()
     );
   };
 
@@ -119,12 +124,14 @@ export default function Home() {
     let updatedLocations;
     if (isLocationSaved(loc)) {
       updatedLocations = savedLocations.filter(
-        (saved) => saved.city.toLowerCase() !== loc.city.toLowerCase()
+        (saved) => saved.city.toLowerCase() !== loc.city.toLowerCase() || saved.country.toLowerCase() !== loc.country.toLowerCase()
       );
       toast({ title: "Location removed", description: `${loc.city} has been removed from your saved locations.`})
     } else {
-      updatedLocations = [...savedLocations, loc];
-       toast({ title: "Location saved", description: `${loc.city} has been added to your saved locations.`})
+      // Use the location from the weather data to ensure it's consistent
+      const locationToSave = weatherData?.location || loc;
+      updatedLocations = [...savedLocations, locationToSave];
+       toast({ title: "Location saved", description: `${locationToSave.city} has been added to your saved locations.`})
     }
     setSavedLocations(updatedLocations);
     try {
@@ -136,59 +143,52 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-background text-foreground font-body p-4 sm:p-6 lg:p-8">
-      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <main className="lg:col-span-3">
-          <Header
-            onSearch={handleLocationSearch}
-            onGeolocate={handleGeolocation}
-            savedLocations={savedLocations}
-            onSelectSaved={fetchWeather}
-          />
-        </main>
+      <div className="max-w-4xl mx-auto flex flex-col gap-6">
+        <Header
+          onSearch={handleLocationSearch}
+          onGeolocate={handleGeolocation}
+          savedLocations={savedLocations}
+          onSelectSaved={fetchWeather}
+        />
 
         {isLoading ? (
-          <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <Skeleton className="h-48 lg:col-span-4" />
-            <Skeleton className="h-40 lg:col-span-4" />
-            <Skeleton className="h-64 lg:col-span-4" />
-            <Skeleton className="h-32" />
-            <Skeleton className="h-32" />
-            <Skeleton className="h-32" />
-            <Skeleton className="h-32" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Skeleton className="h-60 md:col-span-2" />
+            <Skeleton className="h-48 md:col-span-2" />
+            <Skeleton className="h-80" />
+            <div className="grid grid-cols-2 gap-6">
+              <Skeleton className="h-36" />
+              <Skeleton className="h-36" />
+              <Skeleton className="h-36" />
+              <Skeleton className="h-36" />
+            </div>
           </div>
         ) : weatherData ? (
-          <>
-            <div className="lg:col-span-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="md:col-span-2">
               <CurrentWeather
                 data={weatherData.current}
-                location={location}
-                isSaved={isLocationSaved(location)}
+                location={weatherData.location}
+                isSaved={isLocationSaved(weatherData.location)}
                 onToggleSave={toggleSaveLocation}
               />
             </div>
-            <div className="lg:col-span-3">
+            <div className="md:col-span-2">
               <HourlyForecast data={weatherData.hourly} />
             </div>
-            <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <div className="md:col-span-2 lg:col-span-2">
-                 <DailyForecast data={weatherData.daily} />
-              </div>
-              <div className="md:col-span-2 lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <WeatherDetails
-                  humidity={weatherData.current.humidity}
-                  windSpeed={weatherData.current.windSpeed}
-                  pressure={weatherData.current.pressure}
-                  visibility={weatherData.current.visibility}
-                />
-              </div>
+            <DailyForecast data={weatherData.daily} />
+            <div className="grid grid-cols-2 gap-6">
+              <WeatherDetails
+                humidity={weatherData.current.humidity}
+                windSpeed={weatherData.current.windSpeed}
+                pressure={weatherData.current.pressure}
+                visibility={weatherData.current.visibility}
+              />
             </div>
-             <div className="lg:col-span-3 text-center text-sm text-muted-foreground mt-4">
-              <p>Weather data is simulated. For a real application, integrate a live weather API in <code>src/lib/weather-data.ts</code>.</p>
-            </div>
-          </>
+          </div>
         ) : (
-           <div className="lg:col-span-3 text-center py-10">
-              <p>Could not fetch weather data. Please try again later.</p>
+           <div className="text-center py-10">
+              <p>Could not fetch weather data. Please search for a location to begin.</p>
            </div>
         )}
       </div>

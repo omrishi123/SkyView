@@ -49,6 +49,7 @@ export interface DailyForecastItem {
 }
 
 export interface WeatherData {
+  location: Location;
   current: CurrentWeather;
   hourly: HourlyForecastItem[];
   daily: DailyForecastItem[];

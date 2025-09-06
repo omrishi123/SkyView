@@ -1,98 +1,131 @@
 import type { Location, WeatherData, WeatherCondition, HourlyForecastItem, DailyForecastItem } from '@/types/weather';
 
-const weatherConditions: WeatherCondition[] = ["Clear", "Clouds", "Rain", "Snow", "Thunderstorm", "Drizzle", "Mist"];
+const API_KEY = process.env.OPENWEATHERMAP_API_KEY;
+const BASE_URL = 'https://api.openweathermap.org/data/2.5';
 
-// Simple hash function to get a somewhat consistent "random" value from a string
-const simpleHash = (str: string): number => {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash |= 0; // Convert to 32bit integer
-  }
-  return Math.abs(hash);
+// Mapping from OpenWeatherMap condition codes to our WeatherCondition type
+// https://openweathermap.org/weather-conditions
+const mapWeatherCondition = (id: number): WeatherCondition => {
+    if (id >= 200 && id < 300) return 'Thunderstorm';
+    if (id >= 300 && id < 400) return 'Drizzle';
+    if (id >= 500 && id < 600) return 'Rain';
+    if (id >= 600 && id < 700) return 'Snow';
+    if (id >= 700 && id < 800) {
+        if (id === 701) return 'Mist';
+        if (id === 711) return 'Smoke';
+        if (id === 721) return 'Haze';
+        if (id === 731 || id === 761) return 'Dust';
+        if (id === 741) return 'Fog';
+        return 'Haze'; // Default for atmospheric conditions
+    }
+    if (id === 800) return 'Clear';
+    if (id > 800) return 'Clouds';
+    return 'Clear'; // Default
 };
 
-const generateWeatherData = (location: Location): WeatherData => {
-  const seed = simpleHash(location.city.toLowerCase());
-  const now = new Date();
 
-  // Current Weather
-  const currentCondition = weatherConditions[seed % weatherConditions.length];
-  const currentTemp = (seed % 30) + 5; // Temp between 5 and 35 C
-
-  const current: WeatherData['current'] = {
-    temp: currentTemp,
-    feelsLike: currentTemp - (seed % 5),
-    tempMin: currentTemp - (seed % 3 + 2),
-    tempMax: currentTemp + (seed % 4 + 3),
-    pressure: 1012 + (seed % 15 - 7),
-    humidity: 40 + (seed % 50),
-    visibility: 10000 - (seed % 5000),
-    windSpeed: (seed % 15) + 2,
-    windDeg: seed % 360,
-    condition: currentCondition,
-    description: `A ${currentCondition.toLowerCase()} day in ${location.city}`,
-    sunrise: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 6, seed % 60, 0).getTime(),
-    sunset: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, seed % 60, 0).getTime(),
-  };
-
-  // Hourly Forecast
-  const hourly: HourlyForecastItem[] = Array.from({ length: 24 }, (_, i) => {
-    const hourDate = new Date(now.getTime() + i * 60 * 60 * 1000);
-    const hourSeed = simpleHash(`${location.city.toLowerCase()}${i}`);
+// Main function to get all weather data
+export const getWeatherData = async (location: Location): Promise<WeatherData> => {
+    if (!API_KEY) {
+        throw new Error("OpenWeatherMap API key is missing. Please add it to your environment variables.");
+    }
     
-    // Simulate temperature curve
-    const hourOfDay = hourDate.getHours();
-    let tempVariation = 0;
-    if (hourOfDay > 6 && hourOfDay < 15) tempVariation = (hourOfDay-6) * 0.8; // Rises during day
-    else if (hourOfDay >= 15 && hourOfDay < 24) tempVariation = (9*0.8) - ((hourOfDay-15)*0.5); // Falls in evening
-    else tempVariation = -((hourOfDay+1) * 0.5)
+    // 1. Get coordinates for the location
+    let lat: number, lon: number;
+    let city: string, country: string;
+
+    if (location.lat && location.lon) {
+        lat = location.lat;
+        lon = location.lon;
+        city = location.city;
+        country = location.country;
+    } else {
+        const geoUrl = `https://api.openweathermap.org/geo/1.0/direct?q=${location.city},${location.country}&limit=1&appid=${API_KEY}`;
+        const geoResponse = await fetch(geoUrl);
+        if (!geoResponse.ok) throw new Error('Failed to geocode location.');
+        const geoData = await geoResponse.json();
+        if (geoData.length === 0) throw new Error(`Location not found: "${location.city}"`);
+        
+        lat = geoData[0].lat;
+        lon = geoData[0].lon;
+        city = geoData[0].name;
+        country = geoData[0].country;
+    }
+
+    // 2. Fetch Current Weather and Forecast data in parallel
+    const [currentWeatherResponse, forecastResponse] = await Promise.all([
+        fetch(`${BASE_URL}/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`),
+        fetch(`${BASE_URL}/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`)
+    ]);
+
+    if (!currentWeatherResponse.ok) {
+        const errorData = await currentWeatherResponse.json();
+        throw new Error(`Failed to fetch current weather: ${errorData.message}`);
+    }
+    if (!forecastResponse.ok) {
+        const errorData = await forecastResponse.json();
+        throw new Error(`Failed to fetch forecast: ${errorData.message}`);
+    }
+
+    const currentData = await currentWeatherResponse.json();
+    const forecastData = await forecastResponse.json();
+
+    // 3. Process and map the data
+    const current: WeatherData['current'] = {
+        temp: currentData.main.temp,
+        feelsLike: currentData.main.feels_like,
+        tempMin: currentData.main.temp_min,
+        tempMax: currentData.main.temp_max,
+        pressure: currentData.main.pressure,
+        humidity: currentData.main.humidity,
+        visibility: currentData.visibility,
+        windSpeed: currentData.wind.speed * 3.6, // m/s to km/h
+        windDeg: currentData.wind.deg,
+        condition: mapWeatherCondition(currentData.weather[0].id),
+        description: currentData.weather[0].description,
+        sunrise: currentData.sys.sunrise * 1000,
+        sunset: currentData.sys.sunset * 1000,
+    };
+
+    const hourly: HourlyForecastItem[] = forecastData.list.slice(0, 8).map((item: any): HourlyForecastItem => ({
+        time: item.dt * 1000,
+        temp: item.main.temp,
+        condition: mapWeatherCondition(item.weather[0].id),
+    }));
+
+    // Group forecast by day and calculate min/max temp and rain probability
+    const dailyForecasts: { [key: string]: { temps: number[], conditions: number[], pops: number[] } } = {};
+    forecastData.list.forEach((item: any) => {
+        const date = new Date(item.dt * 1000).toISOString().split('T')[0];
+        if (!dailyForecasts[date]) {
+            dailyForecasts[date] = { temps: [], conditions: [], pops: [] };
+        }
+        dailyForecasts[date].temps.push(item.main.temp);
+        dailyForecasts[date].conditions.push(item.weather[0].id);
+        dailyForecasts[date].pops.push(item.pop); // Probability of precipitation
+    });
+
+    const daily: DailyForecastItem[] = Object.keys(dailyForecasts).slice(0, 7).map(dateStr => {
+        const day = dailyForecasts[dateStr];
+        const mostCommonConditionId = day.conditions.sort((a,b) =>
+            day.conditions.filter(v => v===a).length
+            - day.conditions.filter(v => v===b).length
+        ).pop()!;
+
+        return {
+            date: new Date(dateStr).getTime(),
+            tempMin: Math.min(...day.temps),
+            tempMax: Math.max(...day.temps),
+            condition: mapWeatherCondition(mostCommonConditionId),
+            rainProbability: Math.round(Math.max(...day.pops) * 100),
+        };
+    });
+
 
     return {
-      time: hourDate.getTime(),
-      temp: Math.round(current.tempMin + tempVariation + (hourSeed % 3 - 1)),
-      condition: weatherConditions[hourSeed % weatherConditions.length],
+        location: { city, country, lat, lon },
+        current,
+        hourly,
+        daily,
     };
-  });
-  
-  // Daily Forecast
-  const daily: DailyForecastItem[] = Array.from({ length: 7 }, (_, i) => {
-    const dayDate = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
-    const daySeed = simpleHash(`${location.city.toLowerCase()}day${i}`);
-    const dayTempMax = current.tempMax + (daySeed % 5 - 2);
-
-    return {
-      date: dayDate.getTime(),
-      tempMin: dayTempMax - (daySeed % 8 + 5),
-      tempMax: dayTempMax,
-      condition: weatherConditions[daySeed % weatherConditions.length],
-      rainProbability: (weatherConditions[daySeed % weatherConditions.length] === 'Rain' || weatherConditions[daySeed % weatherConditions.length] === 'Drizzle' || weatherConditions[daySeed % weatherConditions.length] === 'Thunderstorm') ? (daySeed % 70) + 20 : (daySeed % 20),
-    };
-  });
-
-  return {
-    current,
-    hourly,
-    daily,
-  };
-};
-
-// Simulate an API call
-export const getWeatherData = (location: Location): Promise<WeatherData> => {
-  return new Promise((resolve, reject) => {
-    setTimeout(() => {
-      // Simulate a city not being found.
-      // In a real app, this would be a 404 from a geocoding API.
-      const hash = simpleHash(location.city.toLowerCase());
-      if (hash % 10 === 0) { // ~10% chance of "not found"
-        reject(new Error(`Location not found: "${location.city}"`));
-      } else if (location.city.toLowerCase() === 'error') {
-        reject(new Error("Could not find the specified location."));
-      } else {
-        const data = generateWeatherData(location);
-        resolve(data);
-      }
-    }, 500 + Math.random() * 500); // Simulate network latency
-  });
 };
