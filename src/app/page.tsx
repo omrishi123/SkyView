@@ -21,6 +21,7 @@ export default function Home() {
 
   const fetchWeather = useCallback(async (loc: Location) => {
     setIsLoading(true);
+    setWeatherData(null); // Clear previous data
     try {
       const data = await getWeatherData(loc);
       setWeatherData(data);
@@ -33,6 +34,7 @@ export default function Home() {
         description:
           error instanceof Error ? error.message : "An unknown error occurred.",
       });
+      setLocation(loc); // Keep the location that was searched for
       setWeatherData(null); // Clear weather data on error
     } finally {
       setIsLoading(false);
@@ -43,24 +45,24 @@ export default function Home() {
     if (navigator.geolocation) {
       setIsLoading(true);
       navigator.geolocation.getCurrentPosition(
-        async (position) => {
-          try {
-            const { latitude, longitude } = position.coords;
-            const locationInfo = await getCityFromCoords({ lat: latitude, lon: longitude });
-            fetchWeather({
-              lat: latitude,
-              lon: longitude,
-              ...locationInfo
+        (position) => {
+          const { latitude, longitude } = position.coords;
+          // Fetch weather immediately with coordinates
+          fetchWeather({ lat: latitude, lon: longitude, city: "Current Location", country: "" });
+          
+          // Then, update the city name in the background
+          getCityFromCoords({ lat: latitude, lon: longitude })
+            .then(locationInfo => {
+              setLocation(prevLoc => ({ ...prevLoc, ...locationInfo, lat: latitude, lon: longitude }));
+              setWeatherData(prevData => prevData ? { ...prevData, location: { ...prevData.location, ...locationInfo } } : null);
+            })
+            .catch(() => {
+              toast({
+                variant: "destructive",
+                title: "Location Name Error",
+                description: "Could not determine city name, but weather is for your location.",
+              });
             });
-          } catch (error) {
-             toast({
-              variant: "destructive",
-              title: "Location Error",
-              description: "Could not determine city from your location.",
-            });
-            setIsLoading(false);
-            if(fallback) fetchWeather({ city: "New York", country: "US" });
-          }
         },
         (error) => {
           setIsLoading(false);
@@ -130,7 +132,7 @@ export default function Home() {
     } else {
       // Use the location from the weather data to ensure it's consistent
       const locationToSave = weatherData?.location || loc;
-      if (!isLocationSaved(locationToSave)) {
+      if (locationToSave.city !== "Current Location" && !isLocationSaved(locationToSave)) {
          updatedLocations = [...savedLocations, locationToSave];
          toast({ title: "Location saved", description: `${locationToSave.city} has been added to your saved locations.`})
       } else {
