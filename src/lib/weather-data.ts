@@ -30,16 +30,23 @@ export const getWeatherData = async (location: Location): Promise<WeatherData> =
         throw new Error("OpenWeatherMap API key is missing. Please add it to your environment variables with the NEXT_PUBLIC_ prefix.");
     }
     
-    // 1. Get coordinates for the location
     let lat: number, lon: number;
     let city: string, country: string;
+    let initialWeatherResponse;
 
     if (location.lat && location.lon) {
-        lat = location.lat;
-        lon = location.lon;
-        city = location.city;
-        country = location.country;
+        // This is a geolocation request. Fetch weather and get city name from coordinates.
+        const weatherUrl = `${BASE_URL}/weather?lat=${location.lat}&lon=${location.lon}&appid=${API_KEY}&units=metric`;
+        initialWeatherResponse = await fetch(weatherUrl);
+        if (!initialWeatherResponse.ok) throw new Error('Failed to fetch weather for current location.');
+        const weatherData = await initialWeatherResponse.json();
+        
+        lat = weatherData.coord.lat;
+        lon = weatherData.coord.lon;
+        city = weatherData.name;
+        country = weatherData.sys.country;
     } else {
+        // This is a search request. Get coordinates for the location first.
         const geoUrl = `https://api.openweathermap.org/geo/1.0/direct?q=${location.city},${location.country}&limit=1&appid=${API_KEY}`;
         const geoResponse = await fetch(geoUrl);
         if (!geoResponse.ok) throw new Error('Failed to geocode location.');
@@ -52,25 +59,21 @@ export const getWeatherData = async (location: Location): Promise<WeatherData> =
         country = geoData[0].country;
     }
 
-    // 2. Fetch Current Weather and Forecast data in parallel
+    // Fetch Current Weather (if not already fetched) and Forecast data in parallel
     const [currentWeatherResponse, forecastResponse] = await Promise.all([
-        fetch(`${BASE_URL}/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`),
+        initialWeatherResponse ? initialWeatherResponse.json() : fetch(`${BASE_URL}/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`).then(res => res.json()),
         fetch(`${BASE_URL}/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`)
     ]);
 
-    if (!currentWeatherResponse.ok) {
-        const errorData = await currentWeatherResponse.json();
-        throw new Error(`Failed to fetch current weather: ${errorData.message}`);
-    }
     if (!forecastResponse.ok) {
         const errorData = await forecastResponse.json();
         throw new Error(`Failed to fetch forecast: ${errorData.message}`);
     }
 
-    const currentData = await currentWeatherResponse.json();
+    const currentData = await currentWeatherResponse;
     const forecastData = await forecastResponse.json();
 
-    // 3. Process and map the data
+    // Process and map the data
     const current: WeatherData['current'] = {
         temp: currentData.main.temp,
         feelsLike: currentData.main.feels_like,

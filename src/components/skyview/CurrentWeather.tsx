@@ -17,7 +17,11 @@ const CurrentWeather = ({ data, location, isSaved, onToggleSave }: CurrentWeathe
   const formatTime = (timestamp: number) =>
     new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-  const displayLocation = location.city === 'Current Location' ? 'Loading location...' : `${location.city}${location.country ? `, ${location.country}`: ''}`;
+  const displayLocation = location.city === 'Current Location' && !location.country
+    ? 'Loading location...' 
+    : `${location.city}${location.country ? `, ${location.country}`: ''}`;
+  
+  const canBeSaved = location.city !== 'Current Location' || !!location.country;
 
   return (
     <Card className="bg-card/60 backdrop-blur-sm border-border/20 shadow-lg">
@@ -28,14 +32,14 @@ const CurrentWeather = ({ data, location, isSaved, onToggleSave }: CurrentWeathe
           size="icon"
           onClick={() => onToggleSave(location)}
           aria-label={isSaved ? "Remove from saved" : "Save location"}
-          disabled={location.city === 'Current Location'}
+          disabled={!canBeSaved}
         >
           <Star
             className={`w-5 h-5 transition-colors ${
               isSaved
                 ? "text-accent fill-accent"
                 : "text-muted-foreground hover:text-accent"
-            } ${location.city === 'Current Location' ? 'cursor-not-allowed' : ''}`}
+            } ${!canBeSaved ? 'cursor-not-allowed' : ''}`}
           />
         </Button>
       </CardHeader>

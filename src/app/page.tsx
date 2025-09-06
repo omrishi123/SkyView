@@ -10,7 +10,6 @@ import HourlyForecast from "@/components/skyview/HourlyForecast";
 import DailyForecast from "@/components/skyview/DailyForecast";
 import WeatherDetails from "@/components/skyview/WeatherDetails";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCityFromCoords } from "@/ai/flows/location-flow";
 
 export default function Home() {
   const [location, setLocation] = useState<Location | null>(null);
@@ -47,22 +46,7 @@ export default function Home() {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           const { latitude, longitude } = position.coords;
-          // Fetch weather immediately with coordinates
           fetchWeather({ lat: latitude, lon: longitude, city: "Current Location", country: "" });
-          
-          // Then, update the city name in the background
-          getCityFromCoords({ lat: latitude, lon: longitude })
-            .then(locationInfo => {
-              setLocation(prevLoc => ({ ...prevLoc, ...locationInfo, lat: latitude, lon: longitude }));
-              setWeatherData(prevData => prevData ? { ...prevData, location: { ...prevData.location, ...locationInfo } } : null);
-            })
-            .catch(() => {
-              toast({
-                variant: "destructive",
-                title: "Location Name Error",
-                description: "Could not determine city name, but weather is for your location.",
-              });
-            });
         },
         (error) => {
           setIsLoading(false);
