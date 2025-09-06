@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { Location } from "@/types/weather";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 interface HeaderProps {
   onSearch: (query: string) => void;
@@ -36,24 +37,37 @@ const Header = ({
   };
 
   return (
-    <header className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
-      <h1 className="text-3xl font-bold font-headline text-primary-foreground/80">
+    <header className="flex flex-col sm:flex-row items-center justify-between gap-4">
+      <h1 className="text-2xl sm:text-3xl font-bold font-headline text-primary-foreground/80">
         SkyView
       </h1>
       <div className="w-full sm:w-auto flex items-center gap-2">
-        <form onSubmit={handleSearchSubmit} className="flex-grow flex items-center gap-2">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="flex-grow flex items-center gap-2"
+        >
           <Input
             type="text"
             placeholder="Search city..."
-            className="flex-grow bg-card/80"
+            className="flex-grow bg-card/80 text-sm"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
-          <Button type="submit" size="icon" variant="outline" aria-label="Search">
+          <Button
+            type="submit"
+            size="icon"
+            variant="outline"
+            aria-label="Search"
+          >
             <Search className="w-4 h-4" />
           </Button>
         </form>
-        <Button size="icon" variant="outline" onClick={onGeolocate} aria-label="Use my location">
+        <Button
+          size="icon"
+          variant="outline"
+          onClick={onGeolocate}
+          aria-label="Use my location"
+        >
           <MapPin className="w-4 h-4" />
         </Button>
         <DropdownMenu>
@@ -67,9 +81,15 @@ const Header = ({
             <DropdownMenuSeparator />
             {savedLocations.length > 0 ? (
               savedLocations.map((loc) => (
-                <DropdownMenuItem key={loc.city} onClick={() => onSelectSaved(loc)}>
+                <DropdownMenuItem
+                  key={`${loc.city}-${loc.country}`}
+                  onClick={() => onSelectSaved(loc)}
+                >
                   <Star className="mr-2 h-4 w-4 text-accent fill-accent" />
-                  <span>{loc.city}</span>
+                  <span>
+                    {loc.city}
+                    {loc.country ? `, ${loc.country}` : ""}
+                  </span>
                 </DropdownMenuItem>
               ))
             ) : (
@@ -77,6 +97,7 @@ const Header = ({
             )}
           </DropdownMenuContent>
         </DropdownMenu>
+        <ThemeToggle />
       </div>
     </header>
   );

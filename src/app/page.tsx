@@ -18,56 +18,65 @@ export default function Home() {
   const [savedLocations, setSavedLocations] = useState<Location[]>([]);
   const { toast } = useToast();
 
-  const fetchWeather = useCallback(async (loc: Location) => {
-    setIsLoading(true);
-    setWeatherData(null); // Clear previous data
-    try {
-      const data = await getWeatherData(loc);
-      setWeatherData(data);
-      setLocation(data.location);
-    } catch (error) {
-      console.error("Fetch weather error:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description:
-          error instanceof Error ? error.message : "An unknown error occurred.",
-      });
-      setLocation(loc); // Keep the location that was searched for
-      setWeatherData(null); // Clear weather data on error
-    } finally {
-      setIsLoading(false);
-    }
-  }, [toast]);
-
-  const handleGeolocation = useCallback((fallback: boolean = false) => {
-    if (navigator.geolocation) {
+  const fetchWeather = useCallback(
+    async (loc: Location) => {
       setIsLoading(true);
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const { latitude, longitude } = position.coords;
-          fetchWeather({ lat: latitude, lon: longitude, city: "Current Location", country: "" });
-        },
-        (error) => {
-          setIsLoading(false);
-          toast({
-            variant: "destructive",
-            title: "Geolocation Error",
-            description: "Could not get your location. Please allow location access or search for a city manually.",
-          });
-          if(fallback) fetchWeather({ city: "New York", country: "US" });
-        },
-        { enableHighAccuracy: true }
-      );
-    } else {
-       toast({
-        variant: "destructive",
-        title: "Unsupported",
-        description: "Geolocation is not supported by your browser.",
-      });
-      if(fallback) fetchWeather({ city: "New York", country: "US" });
-    }
-  }, [fetchWeather, toast]);
+      setWeatherData(null); // Clear previous data
+      try {
+        const data = await getWeatherData(loc);
+        setWeatherData(data);
+        setLocation(data.location);
+      } catch (error) {
+        console.error("Fetch weather error:", error);
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description:
+            error instanceof Error
+              ? error.message
+              : "An unknown error occurred.",
+        });
+        setLocation(loc); // Keep the location that was searched for
+        setWeatherData(null); // Clear weather data on error
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [toast]
+  );
+
+  const handleGeolocation = useCallback(
+    (fallback: boolean = false) => {
+      if (navigator.geolocation) {
+        setIsLoading(true);
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            const { latitude, longitude } = position.coords;
+            fetchWeather({ lat: latitude, lon: longitude, city: "Current Location", country: "" });
+          },
+          (error) => {
+            setIsLoading(false);
+            toast({
+              variant: "destructive",
+              title: "Geolocation Error",
+              description:
+                "Could not get your location. Please allow location access or search for a city manually.",
+            });
+            if (fallback) fetchWeather({ city: "New York", country: "US" });
+          },
+          { enableHighAccuracy: true }
+        );
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Unsupported",
+          description: "Geolocation is not supported by your browser.",
+        });
+        if (fallback) fetchWeather({ city: "New York", country: "US" });
+      }
+    },
+    [fetchWeather, toast]
+  );
 
   useEffect(() => {
     let locations: Location[] = [];
@@ -78,7 +87,10 @@ export default function Home() {
         setSavedLocations(locations);
       }
     } catch (error) {
-      console.error("Failed to parse saved locations from localStorage", error);
+      console.error(
+        "Failed to parse saved locations from localStorage",
+        error
+      );
     }
 
     if (locations.length > 0) {
@@ -86,9 +98,8 @@ export default function Home() {
     } else {
       handleGeolocation(true); // Pass true to enable fallback
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
 
   const handleLocationSearch = (searchQuery: string) => {
     if (searchQuery.trim()) {
@@ -102,7 +113,9 @@ export default function Home() {
   const isLocationSaved = (loc: Location | null) => {
     if (!loc) return false;
     return savedLocations.some(
-      (saved) => saved.city.toLowerCase() === loc.city.toLowerCase() && saved.country.toLowerCase() === loc.country.toLowerCase()
+      (saved) =>
+        saved.city.toLowerCase() === loc.city.toLowerCase() &&
+        saved.country.toLowerCase() === loc.country.toLowerCase()
     );
   };
 
@@ -110,15 +123,26 @@ export default function Home() {
     let updatedLocations;
     if (isLocationSaved(loc)) {
       updatedLocations = savedLocations.filter(
-        (saved) => saved.city.toLowerCase() !== loc.city.toLowerCase() || saved.country.toLowerCase() !== loc.country.toLowerCase()
+        (saved) =>
+          saved.city.toLowerCase() !== loc.city.toLowerCase() ||
+          saved.country.toLowerCase() !== loc.country.toLowerCase()
       );
-      toast({ title: "Location removed", description: `${loc.city} has been removed from your saved locations.`})
+      toast({
+        title: "Location removed",
+        description: `${loc.city} has been removed from your saved locations.`,
+      });
     } else {
       // Use the location from the weather data to ensure it's consistent
       const locationToSave = weatherData?.location || loc;
-      if (locationToSave.city !== "Current Location" && !isLocationSaved(locationToSave)) {
-         updatedLocations = [...savedLocations, locationToSave];
-         toast({ title: "Location saved", description: `${locationToSave.city} has been added to your saved locations.`})
+      if (
+        locationToSave.city !== "Current Location" &&
+        !isLocationSaved(locationToSave)
+      ) {
+        updatedLocations = [...savedLocations, locationToSave];
+        toast({
+          title: "Location saved",
+          description: `${locationToSave.city} has been added to your saved locations.`,
+        });
       } else {
         updatedLocations = savedLocations;
       }
@@ -168,23 +192,24 @@ export default function Home() {
                 <HourlyForecast data={weatherData.hourly} />
               </div>
               <DailyForecast data={weatherData.daily} />
-              <div className="grid grid-cols-2 gap-6">
-                <WeatherDetails
-                  humidity={weatherData.current.humidity}
-                  windSpeed={weatherData.current.windSpeed}
-                  pressure={weatherData.current.pressure}
-                  visibility={weatherData.current.visibility}
-                />
-              </div>
+              <WeatherDetails
+                humidity={weatherData.current.humidity}
+                windSpeed={weatherData.current.windSpeed}
+                pressure={weatherData.current.pressure}
+                visibility={weatherData.current.visibility}
+              />
             </div>
             <footer className="text-center text-xs text-muted-foreground mt-4">
               Weather data provided by OpenWeatherMap.
             </footer>
           </>
         ) : (
-           <div className="text-center py-10">
-              <p>Could not fetch weather data. Please search for a location or use the geolocation button to begin.</p>
-           </div>
+          <div className="text-center py-10">
+            <p>
+              Could not fetch weather data. Please search for a location or use
+              the geolocation button to begin.
+            </p>
+          </div>
         )}
       </div>
     </div>

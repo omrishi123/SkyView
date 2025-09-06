@@ -16,7 +16,7 @@ const HourlyForecast = ({ data }: HourlyForecastProps) => {
   return (
     <Card className="bg-card/60 backdrop-blur-sm border-border/20 shadow-lg">
       <CardHeader>
-        <CardTitle className="font-headline text-xl">Hourly Forecast</CardTitle>
+        <CardTitle className="font-headline text-lg sm:text-xl">Hourly Forecast</CardTitle>
       </CardHeader>
       <CardContent>
         <ScrollArea>
@@ -24,11 +24,11 @@ const HourlyForecast = ({ data }: HourlyForecastProps) => {
             {data.map((item, index) => (
               <div
                 key={index}
-                className="flex flex-col items-center justify-between gap-2 p-2 rounded-lg min-w-[60px]"
+                className="flex flex-col items-center justify-between gap-2 p-2 rounded-lg min-w-[50px] sm:min-w-[60px]"
               >
-                <p className="text-sm text-muted-foreground">{index === 0 ? "Now" : formatTime(item.time)}</p>
-                <WeatherIcon condition={item.condition} className="w-8 h-8" />
-                <p className="font-bold text-lg">{Math.round(item.temp)}°</p>
+                <p className="text-xs sm:text-sm text-muted-foreground">{index === 0 ? "Now" : formatTime(item.time)}</p>
+                <WeatherIcon condition={item.condition} className="w-7 h-7 sm:w-8 sm-h-8" />
+                <p className="font-bold text-base sm:text-lg">{Math.round(item.temp)}°</p>
               </div>
             ))}
           </div>
