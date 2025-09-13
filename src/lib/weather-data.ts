@@ -68,7 +68,7 @@ export const getWeatherData = async (location: Location): Promise<WeatherData> =
             if (!res.ok) throw new Error('Failed to fetch current weather.');
             return res.json();
         }),
-        fetch(`${BASE_SL}/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`)
+        fetch(`${BASE_URL}/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`)
     ]);
 
     if (!forecastResponse.ok) {
