@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import type { WeatherData, Location, DailyForecastItem } from "@/types/weather";
-import { getWeatherData } from "@/lib/weather-data";
+import { getWeatherDataAction } from "@/app/actions";
 import Header from "@/components/skyview/Header";
 import CurrentWeather from "@/components/skyview/CurrentWeather";
 import HourlyForecast from "@/components/skyview/HourlyForecast";
@@ -26,9 +26,12 @@ export default function Home() {
       setWeatherData(null);
 
       try {
-        const data = await getWeatherData(loc);
-        setWeatherData(data);
-        setLocation(data.location);
+        const data = await getWeatherDataAction(loc);
+        if (data.error) {
+          throw new Error(data.error);
+        }
+        setWeatherData(data.weatherData);
+        setLocation(data.weatherData.location);
 
       } catch (error) {
         console.error("Fetch weather error:", error);

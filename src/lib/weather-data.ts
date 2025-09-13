@@ -1,6 +1,6 @@
 import type { Location, WeatherData, WeatherCondition, HourlyForecastItem, DailyForecastItem } from '@/types/weather';
 
-const API_KEY = process.env.NEXT_PUBLIC_OPENWEATHERMAP_API_KEY;
+const API_KEY = process.env.OPENWEATHERMAP_API_KEY;
 const BASE_URL = 'https://api.openweathermap.org/data/2.5';
 
 // Mapping from OpenWeatherMap condition codes to our WeatherCondition type
@@ -29,7 +29,7 @@ const average = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / arr.length;
 // Main function to get all weather data
 export const getWeatherData = async (location: Location): Promise<WeatherData> => {
     if (!API_KEY) {
-        throw new Error("OpenWeatherMap API key is missing. Please add it to your environment variables with the NEXT_PUBLIC_ prefix.");
+        throw new Error("OpenWeatherMap API key is missing. Please add it to your environment variables.");
     }
     
     let lat: number, lon: number;
@@ -131,7 +131,7 @@ export const getWeatherData = async (location: Location): Promise<WeatherData> =
             condition: mapWeatherCondition(mostCommonConditionId),
             rainProbability: Math.round(Math.max(...day.pops) * 100),
             humidity: Math.round(average(day.humidities)),
-            windSpeed: parseFloat(average(day.windSpeeds).toFixed(1)) * 3.6, // m/s to km/h
+            windSpeed: parseFloat((average(day.windSpeeds) * 3.6).toFixed(1)), // m/s to km/h
             pressure: Math.round(average(day.pressures)),
             visibility: parseFloat((average(day.visibilities) / 1000).toFixed(1)), // meters to km
         };
