@@ -46,6 +46,10 @@ export interface DailyForecastItem {
   tempMax: number;
   condition: WeatherCondition;
   rainProbability: number;
+  humidity: number;
+  windSpeed: number;
+  pressure: number;
+  visibility: number;
 }
 
 export interface WeatherData {

@@ -2,13 +2,14 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
-import type { WeatherData, Location } from "@/types/weather";
+import type { WeatherData, Location, DailyForecastItem } from "@/types/weather";
 import { getWeatherData } from "@/lib/weather-data";
 import Header from "@/components/skyview/Header";
 import CurrentWeather from "@/components/skyview/CurrentWeather";
 import HourlyForecast from "@/components/skyview/HourlyForecast";
 import DailyForecast from "@/components/skyview/DailyForecast";
 import WeatherDetails from "@/components/skyview/WeatherDetails";
+import DailyDetails from "@/components/skyview/DailyDetails";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Home() {
@@ -16,6 +17,7 @@ export default function Home() {
   const [weatherData, setWeatherData] = useState<WeatherData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [savedLocations, setSavedLocations] = useState<Location[]>([]);
+  const [selectedDay, setSelectedDay] = useState<DailyForecastItem | null>(null);
   const { toast } = useToast();
 
   const fetchWeather = useCallback(
@@ -192,7 +194,10 @@ export default function Home() {
               <div className="md:col-span-2">
                 <HourlyForecast data={weatherData.hourly} />
               </div>
-              <DailyForecast data={weatherData.daily} />
+              <DailyForecast 
+                data={weatherData.daily} 
+                onDaySelect={setSelectedDay}
+              />
               <WeatherDetails
                 humidity={weatherData.current.humidity}
                 windSpeed={weatherData.current.windSpeed}
@@ -213,6 +218,13 @@ export default function Home() {
           </div>
         )}
       </div>
+
+      {selectedDay && (
+        <DailyDetails
+          day={selectedDay}
+          onClose={() => setSelectedDay(null)}
+        />
+      )}
     </div>
   );
 }

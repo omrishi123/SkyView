@@ -23,6 +23,8 @@ const mapWeatherCondition = (id: number): WeatherCondition => {
     return 'Clear'; // Default
 };
 
+const average = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / arr.length;
+
 
 // Main function to get all weather data
 export const getWeatherData = async (location: Location): Promise<WeatherData> => {
@@ -62,8 +64,11 @@ export const getWeatherData = async (location: Location): Promise<WeatherData> =
 
     // Fetch Current Weather (if not already fetched) and Forecast data in parallel
     const [currentData, forecastResponse] = await Promise.all([
-        initialCurrentWeatherData ? Promise.resolve(initialCurrentWeatherData) : fetch(`${BASE_URL}/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`).then(res => res.json()),
-        fetch(`${BASE_URL}/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`)
+        initialCurrentWeatherData ? Promise.resolve(initialCurrentWeatherData) : fetch(`${BASE_URL}/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`).then(res => {
+            if (!res.ok) throw new Error('Failed to fetch current weather.');
+            return res.json();
+        }),
+        fetch(`${BASE_SL}/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`)
     ]);
 
     if (!forecastResponse.ok) {
@@ -97,15 +102,19 @@ export const getWeatherData = async (location: Location): Promise<WeatherData> =
     }));
 
     // Group forecast by day and calculate min/max temp and rain probability
-    const dailyForecasts: { [key: string]: { temps: number[], conditions: number[], pops: number[] } } = {};
+    const dailyForecasts: { [key: string]: { temps: number[], conditions: number[], pops: number[], humidities: number[], windSpeeds: number[], pressures: number[], visibilities: number[] } } = {};
     forecastData.list.forEach((item: any) => {
         const date = new Date(item.dt * 1000).toISOString().split('T')[0];
         if (!dailyForecasts[date]) {
-            dailyForecasts[date] = { temps: [], conditions: [], pops: [] };
+            dailyForecasts[date] = { temps: [], conditions: [], pops: [], humidities: [], windSpeeds: [], pressures: [], visibilities: [] };
         }
         dailyForecasts[date].temps.push(item.main.temp);
         dailyForecasts[date].conditions.push(item.weather[0].id);
         dailyForecasts[date].pops.push(item.pop); // Probability of precipitation
+        dailyForecasts[date].humidities.push(item.main.humidity);
+        dailyForecasts[date].windSpeeds.push(item.wind.speed);
+        dailyForecasts[date].pressures.push(item.main.pressure);
+        dailyForecasts[date].visibilities.push(item.visibility);
     });
 
     const daily: DailyForecastItem[] = Object.keys(dailyForecasts).slice(0, 7).map(dateStr => {
@@ -121,6 +130,10 @@ export const getWeatherData = async (location: Location): Promise<WeatherData> =
             tempMax: Math.max(...day.temps),
             condition: mapWeatherCondition(mostCommonConditionId),
             rainProbability: Math.round(Math.max(...day.pops) * 100),
+            humidity: Math.round(average(day.humidities)),
+            windSpeed: parseFloat(average(day.windSpeeds).toFixed(1)) * 3.6, // m/s to km/h
+            pressure: Math.round(average(day.pressures)),
+            visibility: parseFloat((average(day.visibilities) / 1000).toFixed(1)), // meters to km
         };
     });
 

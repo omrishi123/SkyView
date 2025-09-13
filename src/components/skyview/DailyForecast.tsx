@@ -7,9 +7,10 @@ import WeatherIcon from "./WeatherIcon";
 
 interface DailyForecastProps {
   data: DailyForecastItem[];
+  onDaySelect: (day: DailyForecastItem) => void;
 }
 
-const DailyForecast = ({ data }: DailyForecastProps) => {
+const DailyForecast = ({ data, onDaySelect }: DailyForecastProps) => {
   const formatDay = (timestamp: number, index: number) => {
     const date = new Date(timestamp);
     if (index === 0) {
@@ -29,7 +30,8 @@ const DailyForecast = ({ data }: DailyForecastProps) => {
           {data.map((item, index) => (
             <li
               key={item.date}
-              className="flex items-center justify-between gap-2 sm:gap-4 p-2 rounded-lg hover:bg-muted/50 transition-colors"
+              className="flex items-center justify-between gap-2 sm:gap-4 p-2 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
+              onClick={() => onDaySelect(item)}
             >
               <p className="font-bold w-12 text-sm sm:text-base">{formatDay(item.date, index)}</p>
               <div className="flex items-center gap-1 sm:gap-2 text-sm text-accent w-16">
