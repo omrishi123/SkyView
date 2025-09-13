@@ -3,40 +3,30 @@
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import type { WeatherData, Location } from "@/types/weather";
-import type { WeatherSummaryOutput } from "@/ai/flows/weather-summary-flow";
 import { getWeatherData } from "@/lib/weather-data";
-import { getWeatherSummary } from "@/ai/flows/weather-summary-flow";
 import Header from "@/components/skyview/Header";
 import CurrentWeather from "@/components/skyview/CurrentWeather";
 import HourlyForecast from "@/components/skyview/HourlyForecast";
 import DailyForecast from "@/components/skyview/DailyForecast";
 import WeatherDetails from "@/components/skyview/WeatherDetails";
-import AiSummary from "@/components/skyview/AiSummary";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Home() {
   const [location, setLocation] = useState<Location | null>(null);
   const [weatherData, setWeatherData] = useState<WeatherData | null>(null);
-  const [aiSummary, setAiSummary] = useState<WeatherSummaryOutput | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isAiLoading, setIsAiLoading] = useState(false);
   const [savedLocations, setSavedLocations] = useState<Location[]>([]);
   const { toast } = useToast();
 
   const fetchWeather = useCallback(
     async (loc: Location) => {
       setIsLoading(true);
-      setIsAiLoading(true);
       setWeatherData(null);
-      setAiSummary(null);
 
       try {
         const data = await getWeatherData(loc);
         setWeatherData(data);
         setLocation(data.location);
-
-        // Fetch AI summary after getting weather data
-        getWeatherSummary(data).then(setAiSummary).finally(() => setIsAiLoading(false));
 
       } catch (error) {
         console.error("Fetch weather error:", error);
@@ -50,8 +40,6 @@ export default function Home() {
         });
         setLocation(loc);
         setWeatherData(null);
-        setAiSummary(null);
-        setIsAiLoading(false);
       } finally {
         setIsLoading(false);
       }
@@ -200,9 +188,6 @@ export default function Home() {
                   isSaved={isLocationSaved(weatherData.location)}
                   onToggleSave={toggleSaveLocation}
                 />
-              </div>
-              <div className="md:col-span-2">
-                 <AiSummary summary={aiSummary} isLoading={isAiLoading} />
               </div>
               <div className="md:col-span-2">
                 <HourlyForecast data={weatherData.hourly} />
